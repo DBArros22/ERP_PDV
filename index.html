@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDV & Retaguarda Web — Base ERP</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <strong>PDV Web</strong>
+      <span>Retaguarda + Caixa (Simulação Local)</span>
+    </div>
+    <nav class="nav-tabs">
+      <button id="tab-pdv" class="tab-btn active" type="button" onclick="setView('pdv')">Caixa (PDV)</button>
+      <button id="tab-admin" class="tab-btn" type="button" onclick="setView('admin')">Admin / Produtos</button>
+      <button id="tab-peripherals" class="tab-btn" type="button" onclick="setView('peripherals')">Periféricos (Param.)</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- MODO CAIXA (PDV) -->
+    <section id="view-pdv" class="view active">
+      <div class="pdv-grid">
+        <div class="card">
+          <h2>Frente de Caixa</h2>
+          <p class="hint">Bipe ou digite o código e pressione <strong>Enter</strong> (ex.: <code>7891000100103</code>).</p>
+
+          <form id="barcode-form" class="barcode-row">
+            <input
+              id="barcode-input"
+              type="text"
+              autocomplete="off"
+              placeholder="Código de barras / SKU..."
+            />
+            <button type="submit" class="btn primary">Adicionar</button>
+          </form>
+
+          <div id="pdv-feedback" class="feedback" aria-live="polite"></div>
+
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Cód.</th>
+                <th>Descrição</th>
+                <th>Qtd</th>
+                <th>Unit.</th>
+                <th>Subtotal</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="cart-body"></tbody>
+          </table>
+        </div>
+
+        <aside class="card summary">
+          <h2>Resumo da Venda</h2>
+          <div class="summary-line">
+            <span>Itens:</span>
+            <strong id="summary-count">0</strong>
+          </div>
+          <div class="summary-line">
+            <span>Desconto (R$):</span>
+            <input id="discount-input" type="number" min="0" step="0.01" value="0" oninput="renderCart()" />
+          </div>
+          <div class="summary-line total">
+            <span>Total a Pagar:</span>
+            <strong id="summary-total">R$ 0,00</strong>
+          </div>
+
+          <label class="field">
+            <span>Forma de Pagamento</span>
+            <select id="payment-method">
+              <option value="DINHEIRO">Dinheiro</option>
+              <option value="PIX">PIX (Simulado)</option>
+              <option value="DEBITO">Cartão Débito (Pin Pad Simulado)</option>
+              <option value="CREDITO">Cartão Crédito (Pin Pad Simulado)</option>
+            </select>
+          </label>
+
+          <button type="button" class="btn success full" onclick="checkoutSale()">Finalizar Venda</button>
+          <button type="button" class="btn ghost full" onclick="clearCart()">Cancelar / Limpar Cupom</button>
+
+          <div class="sales-box">
+            <h3>Últimas Vendas</h3>
+            <ul id="sales-history" class="sales-list"></ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- MODO ADMIN (PRODUTOS E PREÇOS) -->
+    <section id="view-admin" class="view">
+      <div class="admin-grid">
+        <div class="card">
+          <h2>Cadastrar / Editar Produto</h2>
+          <form id="product-form" class="form-stack">
+            <label class="field">
+              <span>Código de Barras / SKU</span>
+              <input id="prod-code" type="text" required placeholder="Ex: 7891000100105" />
+            </label>
+            <label class="field">
+              <span>Descrição do Produto</span>
+              <input id="prod-name" type="text" required placeholder="Ex: Café Torrado 500g" />
+            </label>
+            <div class="two-cols">
+              <label class="field">
+                <span>Preço Unitário (R$)</span>
+                <input id="prod-price" type="number" min="0.01" step="0.01" required placeholder="18.90" />
+              </label>
+              <label class="field">
+                <span>Estoque Inicial</span>
+                <input id="prod-stock" type="number" min="0" step="1" required value="50" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Dinâmica de Venda / Promoção</span>
+              <select id="prod-promo">
+                <option value="NONE">Preço normal</option>
+                <option value="LEVE3_PAGUE2">Leve 3 Pague 2</option>
+                <option value="DESC10_3PLUS">10% off a partir de 3 un.</option>
+              </select>
+            </label>
+            <div class="actions-row">
+              <button type="submit" class="btn primary">Salvar Produto</button>
+              <button type="button" class="btn ghost" onclick="resetProductForm()">Limpar</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Catálogo de Produtos</h2>
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Descrição</th>
+                <th>Preço</th>
+                <th>Estoque</th>
+                <th>Dinâmica</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="products-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PARÂMETROS DE PERIFÉRICOS (SIMULAÇÃO WEB) -->
+    <section id="view-peripherals" class="view">
+      <div class="card narrow">
+        <h2>Parâmetros de Periféricos (Camada Web)</h2>
+        <p class="hint">
+          Navegadores não acessam portas seriais/USB fiscais ou pin pad diretamente sem agente local (futuro serviço/instalador). Aqui você configura os parâmetros e testa o comportamento lógico.
+        </p>
+        <form id="peripherals-form" class="form-stack">
+          <label class="field">
+            <span>Prefixo / Sufixo do Leitor (Beep)</span>
+            <input id="cfg-scanner-mode" type="text" value="ENTER_AUTO" />
+          </label>
+          <label class="field">
+            <span>Modelo / Largura da Impressora de Cupom/NF</span>
+            <select id="cfg-printer-cols">
+              <option value="48">Térmica 80mm (48 colunas)</option>
+              <option value="32">Térmica 58mm (32 colunas)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Endpoint / Porta Simulada do Pin Pad</span>
+            <input id="cfg-pinpad-endpoint" type="text" value="local-bridge://pinpad/com3" />
+          </label>
+          <button type="submit" class="btn primary">Salvar Parâmetros</button>
+        </form>
+        <div id="peripherals-status" class="feedback"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
